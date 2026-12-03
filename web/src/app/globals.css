@@ -1,0 +1,122 @@
+@import "tailwindcss";
+
+/*
+ * Emission lines. Every hue is a spectral line with one meaning (DESIGN.md):
+ *   aurora  O I 557.7 nm green   odds, probability, "aurora reaches you"
+ *   storm   O I 630.0 nm red     G3+ storms, Kp >= 7 (red aurora only shows in big storms)
+ *   wind    N2+ 427.8 nm violet  the solar wind, L1, model inputs
+ *   you     Na 589 nm amber      your place (the city lights on the night-side Earth are sodium)
+ * [data-vision="red"] swaps every token to deep red on black, like an astronomer's torch.
+ * Pairs checked with intelligent-design-system/scripts/contrast.py (results in DESIGN.md).
+ */
+@theme {
+  --color-bg: #05080f;
+  --color-surface: #0b111c;
+  --color-raised: #131b29;
+  --color-line: #243044;
+  --color-edge: #5d6f89;
+  --color-fg: #e8eef4;
+  --color-muted: #a6b3c4;
+  --color-faint: #8593a6;
+  --color-aurora: #7df09b;
+  --color-aurora-fg: #03140a;
+  --color-storm: #ff6a55;
+  --color-wind: #a79bff;
+  --color-you: #f6b35e;
+  --color-cloud: #9aa7b8;
+  --color-dark: #2a3566;
+  --color-focus: #cfe6ff;
+  --color-glass: rgb(5 8 15 / 0.8);
+
+  --font-sans: var(--font-schibsted), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-plex-mono), ui-monospace, monospace;
+
+  --text-xs: 0.75rem;
+  --text-sm: 0.875rem;
+  --text-base: 1rem;
+  --text-lg: 1.25rem;
+  --text-xl: 1.563rem;
+  --text-2xl: 1.953rem;
+  --text-3xl: 2.441rem;
+  --text-4xl: 3.052rem;
+
+  --radius-chip: 6px;
+  --radius-panel: 12px;
+  --radius-float: 20px;
+
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --dur-fast: 120ms;
+  --dur-base: 200ms;
+  --dur-slow: 320ms;
+}
+
+[data-vision="red"] {
+  --color-bg: #000000;
+  --color-surface: #0c0202;
+  --color-raised: #180505;
+  --color-line: #3a0c0c;
+  --color-edge: #a33a30;
+  --color-fg: #ff6b5e;
+  --color-muted: #e0574b;
+  --color-faint: #d65245;
+  --color-aurora: #ff6b5e;
+  --color-aurora-fg: #000000;
+  --color-storm: #ff8a7a;
+  --color-wind: #d9584c;
+  --color-you: #ff9d8f;
+  --color-cloud: #a8463d;
+  --color-dark: #3a0c0c;
+  --color-focus: #ff9d8f;
+  --color-glass: rgb(0 0 0 / 0.86);
+}
+
+html {
+  background: var(--color-bg);
+  color: var(--color-fg);
+  color-scheme: dark;
+}
+
+body {
+  font-family: var(--font-sans);
+  background: var(--color-bg);
+}
+
+/* tabular figures only where numbers line up; in prose they would widen commas and colons */
+table, .readout {
+  font-variant-numeric: tabular-nums;
+}
+
+@layer base {
+  :focus-visible {
+    outline: 2px solid var(--color-focus);
+    outline-offset: 2px;
+  }
+  ::selection {
+    background: var(--color-aurora);
+    color: var(--color-aurora-fg);
+  }
+  h1, h2, h3 {
+    text-wrap: balance;
+  }
+}
+
+@layer components {
+  .glass {
+    background: var(--color-glass);
+    border: 1px solid var(--color-line);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+  }
+  .readout {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -0.01em;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
