@@ -115,7 +115,8 @@ export function Home({ trust, scorePeriod }: { trust: TrustRow[]; scorePeriod: s
   const kTrust = kpNeeded == null ? null : Math.min(8, Math.max(2, Math.round(kpNeeded)));
   const pK = now && kTrust != null ? probAtLeast(now.heads[2].dist, kTrust) : null;
   const row = trust.find((r) => r.k === kTrust);
-  const bin = row && pK != null ? row.bins.find((b) => b.n >= 50 && Math.abs(b.pred - pK) < 0.05) ?? row.bins.reduce((a, b) => (Math.abs(b.pred - pK) < Math.abs(a.pred - pK) ? b : a)) : null;
+  const solid = row?.bins.filter((b) => b.n >= 50) ?? [];
+  const bin = pK != null && solid.length ? solid.reduce((a, b) => (Math.abs(b.pred - pK) < Math.abs(a.pred - pK) ? b : a)) : null;
 
   const tz = wx?.timezone ? "local time" : "UTC";
 
