@@ -10,6 +10,7 @@ import { NightControls } from "./NightControls";
 import { HourStrip } from "./HourStrip";
 import { Mechanism } from "./Mechanism";
 import { PlaceSearch } from "./PlaceSearch";
+import { SightingReport } from "./SightingReport";
 import { StormReplay } from "./StormReplay";
 import { compass } from "@/lib/drive";
 import { lookup, type Grid } from "@/lib/geomag";
@@ -238,6 +239,7 @@ export function Home({ trust, scorePeriod }: { trust: TrustRow[]; scorePeriod: s
                     />
                   </div>
                 )}
+                <SightingReport place={place} dark={(hours[0]?.dark ?? 0) > 0.5} hourT={hours[0]?.t ?? 0} />
                 {bin && pK != null && (
                   <p className="mt-3 border-t border-line pt-3 text-sm text-fg">
                     Kp {kTrust}+ in the next 12 h: <span className="readout text-aurora">{pct(pK)}</span>. When we have said about {pct(bin.pred)}, it happened{" "}

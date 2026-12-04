@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { BoundaryChart, Calibration, StormChart } from "@/components/ScoreCharts";
 import { LiveLog } from "@/components/LiveLog";
+import { ReportTally } from "@/components/ReportTally";
 import { loadScorecard, type KpRow } from "@/lib/scorecard";
 
 export const metadata: Metadata = {
@@ -134,6 +135,15 @@ export default function ScorecardPage() {
           Every three hours a scheduled job logs the forecast and NOAA&apos;s, then scores them once GFZ publishes the Kp. The log is public in the repository.
         </p>
         <LiveLog />
+      </section>
+
+      <section id="reports" className="mt-14" aria-labelledby="reports-h">
+        <h2 id="reports-h" className="text-xl font-medium text-fg">What you reported</h2>
+        <p className="mt-2 max-w-[70ch] text-sm text-muted">
+          People who are out press &quot;I see it&quot; or &quot;Clear sky, nothing&quot;. Each report is scored against the chance we gave for a clear sky at that place and hour, worked
+          out on the server so it cannot be typed in. Like any self-reported data it leans towards sightings.
+        </p>
+        <ReportTally />
       </section>
 
       <section className="mt-14 max-w-[70ch] text-sm leading-relaxed text-muted" aria-labelledby="limits">

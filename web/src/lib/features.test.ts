@@ -51,3 +51,16 @@ d[6] = 0.3; d[9] = 0.4; d[12] = 0.3;
 assert.equal(medianKp(d), 3);
 
 console.log("features ok");
+
+// sightings: validation, privacy rounding, calibration
+import { brier, calibrate, parseReport, type Report } from "./sightings.ts";
+assert.deepEqual(parseReport({ lat: 69.6489, lon: 18.9551, seen: true }), { lat: 69.6, lon: 19, seen: true });
+for (const bad of [null, "x", { lat: "69", lon: 1, seen: true }, { lat: 91, lon: 0, seen: false }, { lat: 1, lon: 1, seen: "yes" }, { lat: NaN, lon: 1, seen: true }])
+  assert.equal(parseReport(bad), null, JSON.stringify(bad));
+const rep = (odds: number, seen: boolean): Report => ({ t: 0, lat: 0, lon: 0, seen, odds, aurora: odds, dark: 1, clear: null });
+const bins = calibrate([rep(0.05, false), rep(0.08, true), rep(0.95, true)]);
+assert.deepEqual(bins.map((b) => b.n), [2, 1]);
+assert.ok(Math.abs(bins[0].obs - 0.5) < 1e-12 && Math.abs(bins[0].pred - 0.065) < 1e-12);
+assert.ok(Math.abs((brier([rep(0.2, false), rep(0.9, true)]) ?? 0) - (0.04 + 0.01) / 2) < 1e-12);
+assert.equal(brier([]), null);
+console.log("sightings ok");
