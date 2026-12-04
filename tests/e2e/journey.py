@@ -12,6 +12,7 @@ from __future__ import annotations
 import argparse
 import re
 import time
+from pathlib import Path
 
 from playwright.sync_api import expect, sync_playwright
 
@@ -47,6 +48,7 @@ def odds_text(page) -> str:
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--web", default="http://localhost:3801")
+    ap.add_argument("--no-live-log", action="store_true", help="allow the live-log 404 until the GitHub repo exists")
     a = ap.parse_args()
     with sync_playwright() as p:
         browser = p.chromium.launch(headless=True, channel="chrome")
@@ -94,6 +96,61 @@ def main() -> None:
         step("night vision on and off", t)
 
         t = time.time()
+        page.get_by_role("button", name="Fairbanks").click()
+        expect(page.get_by_text(re.compile(r"best chance|Too light"))).to_be_visible(timeout=30_000)
+        scrub = page.get_by_role("slider").first
+        label = page.get_by_text("Time on the globe").locator("xpath=..")
+        before_t = label.inner_text()
+        scrub.focus()
+        page.keyboard.press("ArrowRight")
+        page.keyboard.press("ArrowRight")
+        expect(label).not_to_have_text(before_t)
+        expect(page.get_by_text(re.compile("the lines show our forecast for this hour"))).to_be_visible()
+        page.get_by_role("button", name=re.compile(r"^Show .* on the globe$")).first.click()
+        expect(page.get_by_text(re.compile("live OVATION oval"))).to_be_visible()
+        step("time scrubber: slider and hour strip move the globe", t)
+
+        t = time.time()
+        whatif = page.get_by_role("slider").nth(1)
+        whatif.focus()
+        page.keyboard.press("End")
+        expect(page.get_by_text(re.compile(r"At \d\d:\d\d: aurora in your sky if clear"))).to_be_visible()
+        expect(page.get_by_text(re.compile(r"Our edge at Kp 9"))).to_be_visible()
+        page.get_by_role("button", name="Back to the forecast").click()
+        expect(page.get_by_text("off", exact=True)).to_be_visible()
+        step("what-if Kp: odds and lines follow, then back", t)
+
+        t = time.time()
+        with page.expect_download() as dl:
+            page.get_by_role("button", name="Add the best hours to my calendar").click()
+        ics = Path(dl.value.path()).read_text()
+        assert ics.startswith("BEGIN:VCALENDAR") and "DTSTART:" in ics and "Aurora watch" in ics, ics[:200]
+        step("calendar: .ics with the best window", t)
+
+        t = time.time()
+        page.get_by_role("button", name=re.compile("Find clearer skies")).click()
+        expect(page.get_by_text(re.compile(r"Nowhere within 150 km|Straight-line distance|did not answer"))).to_be_visible(timeout=30_000)
+        better = page.get_by_role("button", name=re.compile(r"Check the forecast there"))
+        if better.count():
+            better.first.click()
+            expect(page.locator("[aria-live=polite]").get_by_text(re.compile(r"^\d+ km [NESW]+ of "))).to_be_visible()
+            step("drive finder: better spot found and opened", t)
+        else:
+            step("drive finder: nothing better nearby tonight (message shown)", t)
+
+        t = time.time()
+        rep = page.get_by_role("heading", name="Replay a superstorm")
+        rep.scroll_into_view_if_needed()
+        expect(page.get_by_text(re.compile(r"\d+ reports saw the aurora this hour"))).to_be_visible(timeout=20_000)
+        page.get_by_role("tab", name="10-11 October 2024").click()
+        expect(page.get_by_text(re.compile(r"^\d\d Oct \d\d:\d\d UTC$"))).to_be_visible()
+        page.get_by_role("button", name="Play the storm").click()
+        page.wait_for_timeout(2000)
+        page.get_by_role("button", name="Pause the storm").click()
+        step("storm replay: October tab, play and pause", t)
+
+        t = time.time()
+        page.evaluate("window.scrollTo(0, 0)")
         page.mouse.click(720, 420)  # the globe's centre
         expect(page.locator("[aria-live=polite]").get_by_text(re.compile(r"^\d+\.\d°[NS] \d+\.\d°[EW]"))).to_be_visible(timeout=10_000)
         step("tap the globe: picked a spot", t)
@@ -122,6 +179,13 @@ def main() -> None:
         step("scorecard: tables, calibration tabs, storms, sightings, live log; no overflow", t)
 
         t = time.time()
+        r = page.request.get(a.web + "/og?lat=64.84&lon=-147.72&name=Fairbanks")
+        assert r.ok and r.headers["content-type"] == "image/png" and len(r.body()) > 10_000, (r.status, r.headers)
+        html = page.request.get(a.web + "/?lat=64.84&lon=-147.72&name=Fairbanks").text()
+        assert 'property="og:image"' in html and "/og?lat=64.84" in html
+        step("link preview: per-place og:image renders", t)
+
+        t = time.time()
         rm = browser.new_page(viewport={"width": 375, "height": 812}, reduced_motion="reduce")
         rm.on("pageerror", lambda e: errors.append(str(e)[:200]))
         rm.goto(a.web, wait_until="load")
@@ -129,6 +193,8 @@ def main() -> None:
         step("reduced motion: loads, odds shown", t)
 
         browser.close()
+    if a.no_live_log:  # before the GitHub repo exists the live log 404s; everything else must be clean
+        errors[:] = [e for e in errors if "404" not in e]
     assert not errors, "browser errors:\n" + "\n".join(errors)
     print("journey passed")
 

@@ -8,7 +8,9 @@ const pct = (x: number) => `${Math.round(x * 100)}%`;
  * Tonight, hour by hour, laid out like an all-sky camera keogram: time runs left to right, and each hour stacks
  * the final odds over the three things that make them: aurora in your sky, darkness, clear sky.
  */
-export function HourStrip({ hours, fmtHour, best }: { hours: HourOdds[]; fmtHour: (t: number) => string; best: number }) {
+export function HourStrip({ hours, fmtHour, best, sel, onSel }: {
+  hours: HourOdds[]; fmtHour: (t: number) => string; best: number; sel: number; onSel: (i: number) => void;
+}) {
   const max = Math.max(0.05, ...hours.map((h) => h.odds));
   return (
     <div className="overflow-x-auto pb-2" role="region" aria-label="Odds for each of the next 12 hours" tabIndex={0}>
@@ -18,7 +20,17 @@ export function HourStrip({ hours, fmtHour, best }: { hours: HourOdds[]; fmtHour
           <tr>
             <th scope="row" className="w-24 text-left text-xs font-normal text-muted">Local time</th>
             {hours.map((h, i) => (
-              <th key={h.t} scope="col" className={`readout text-xs font-normal ${i === best ? "text-you" : "text-muted"}`}>{fmtHour(h.t)}</th>
+              <th key={h.t} scope="col" className="text-xs font-normal">
+                <button
+                  type="button"
+                  onClick={() => onSel(i)}
+                  aria-pressed={i === sel}
+                  aria-label={`Show ${fmtHour(h.t)} on the globe`}
+                  className={`readout w-full rounded-[var(--radius-chip)] py-1 ${i === sel ? "bg-raised text-fg" : i === best ? "text-you" : "text-muted"} hover:text-fg`}
+                >
+                  {fmtHour(h.t)}
+                </button>
+              </th>
             ))}
           </tr>
         </thead>

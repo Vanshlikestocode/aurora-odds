@@ -6,6 +6,7 @@ const sans = Schibsted_Grotesk({ variable: "--font-schibsted", subsets: ["latin"
 const mono = IBM_Plex_Mono({ variable: "--font-plex-mono", subsets: ["latin"], weight: ["400", "500"] });
 
 export const metadata: Metadata = {
+  metadataBase: new URL(process.env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}` : "http://localhost:3801"),
   title: "Aurora Odds: will you see the northern lights tonight?",
   description:
     "Hour-by-hour odds of seeing the aurora from your town, from live solar-wind data, cloud, darkness and moon. Every number is scored against what happened, and the scorecard is public.",

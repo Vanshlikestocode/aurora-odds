@@ -7,6 +7,15 @@ the chance the aurora reaches your part of the sky, times darkness, times a clea
 live OVATION oval with your town pinned on it, and the page shows the mechanism live: the solar wind measured at
 L1, the model's Kp forecast, and what that means for your sky.
 
+What you can do on it:
+- **Scrub through tonight** on the globe: the day/night line moves and our forecast aurora edge (where half of
+  clear-sky observers see it) is drawn next to the common Kp-map view line.
+- **Ask "what if Kp reached 7?"** and watch your odds and the lines move.
+- **Find clearer skies within 150 km**: the same forecast at 32 points around you, best spots pinned on the globe.
+- **Replay the May and October 2024 superstorms** hour by hour, with every Aurorasaurus report on the globe.
+- **Add the best hours to your calendar** (an .ics file made in the browser) and **share a link** whose preview shows
+  that place's odds.
+
 ## Why this exists
 
 Aurora chasers, photographers and tour operators decide every evening whether to drive for hours. Today they read
@@ -62,6 +71,7 @@ observers actually saw it, which is the gap the visibility model closes.
 | `blend.py` | Mixture with NOAA's 3-day Kp forecast, weights per window and NOAA level |
 | `visibility.py` | AACGM magnetic coordinates; a visibility boundary moving with Kp, magnetic local time and moonlight, fitted to citizen reports with a report-noise term |
 | `backtest.py` | The scorecard |
+| `replay.py` | The 2024 storm replays: our forecast an hour ahead, NOAA's, measured Kp, and the reports, per hour |
 | `live.py`, `score.py` | Live L1 data -> the same features; the 3-hourly live log and its scoring (`.github/workflows/live.yml`) |
 
 `web/` (Next.js 16, Tailwind 4, ECharts, anime.js): `src/lib/{live,model,blend,odds,astro,geomag}.ts` port the
@@ -76,11 +86,13 @@ PYTHONPATH=engine .venv/bin/python -m auroraodds.fetch --phase all
 PYTHONPATH=engine .venv/bin/python -m auroraodds.train rolling && PYTHONPATH=engine .venv/bin/python -m auroraodds.train final
 PYTHONPATH=engine .venv/bin/python -m auroraodds.visibility grid && PYTHONPATH=engine .venv/bin/python -m auroraodds.visibility export
 PYTHONPATH=engine .venv/bin/python -m auroraodds.backtest
+PYTHONPATH=engine .venv/bin/python -m auroraodds.replay
 cd web && npm install && npm run dev
 ```
 
 Checks: `pytest`, `ruff check engine tests`, `cd web && npm run lint && npm test && npm run build`, then
-`python tests/e2e/journey.py --web http://localhost:3801` against `next start -p 3801`.
+`python tests/e2e/journey.py --web http://localhost:3801` against `next start -p 3801` (add `--no-live-log` until the
+GitHub repo exists, since the live log is read from it).
 
 ## Data and limits
 

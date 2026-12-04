@@ -1,16 +1,22 @@
 "use client";
 
 import Link from "next/link";
-import { Moon } from "lucide-react";
+import { CalendarPlus, Moon } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import CountUp from "./reactbits/CountUp";
-import { Globe, type Place } from "./Globe";
+import { DriveFinder, type DriveResult } from "./DriveFinder";
+import { Globe, type Overlay, type Place } from "./Globe";
+import { NightControls } from "./NightControls";
 import { HourStrip } from "./HourStrip";
 import { Mechanism } from "./Mechanism";
 import { PlaceSearch } from "./PlaceSearch";
-import type { Grid } from "@/lib/geomag";
+import { StormReplay } from "./StormReplay";
+import { compass } from "@/lib/drive";
+import { lookup, type Grid } from "@/lib/geomag";
+import { bestWindow, buildIcs } from "@/lib/ics";
+import { edgeLine, medianKp } from "@/lib/lines";
 import type { NowPayload } from "@/lib/now";
-import { hourlyOdds, type Theta } from "@/lib/odds";
+import { headFor, hourlyOdds, pTrue, type Theta } from "@/lib/odds";
 import { cloudForecast, DEFAULT_PLACE, fmtCoord, PICKS, type Weather } from "@/lib/places";
 import { probAtLeast } from "@/lib/model";
 
@@ -34,6 +40,9 @@ export function Home({ trust, scorePeriod }: { trust: TrustRow[]; scorePeriod: s
   const [wxState, setWxState] = useState<{ key: string; data: Weather | null; error: boolean } | null>(null);
   const [mountedAt] = useState(() => Date.now());
   const [red, setRed] = useState(false);
+  const [sel, setSel] = useState(0);
+  const [whatIf, setWhatIf] = useState<number | null>(null);
+  const [drive, setDrive] = useState<{ key: string; results: DriveResult[] } | null>(null);
 
   useEffect(() => {
     // read the shared link and the saved preference only after hydration, so server and client HTML match
@@ -108,6 +117,45 @@ export function Home({ trust, scorePeriod }: { trust: TrustRow[]; scorePeriod: s
   const bin = row && pK != null ? row.bins.find((b) => b.n >= 50 && Math.abs(b.pred - pK) < 0.05) ?? row.bins.reduce((a, b) => (Math.abs(b.pred - pK) < Math.abs(a.pred - pK) ? b : a)) : null;
 
   const tz = wx?.timezone ? "local time" : "UTC";
+
+  // the hour shown on the globe, and the Kp its lines are drawn for
+  const selH = hours[Math.min(sel, Math.max(0, hours.length - 1))];
+  const kpLine = whatIf ?? (now ? medianKp(now.heads[headFor(sel)].dist) : 3);
+  const globeT = sel === 0 || !selH ? now?.generated ?? mountedAt : selH.t + 1800_000;
+  const hemi: 1 | -1 = place.lat < 0 ? -1 : 1;
+  const lines = useMemo(() => {
+    if (!grid || !theta) return [];
+    return [
+      { pts: edgeLine(grid, theta, kpLine, globeT / 1000, hemi), kind: "ours" as const },
+      { pts: edgeLine(grid, null, kpLine, globeT / 1000, hemi), kind: "noaa" as const },
+    ];
+  }, [grid, theta, kpLine, globeT, hemi]);
+  const placeKey = `${place.lat},${place.lon}`;
+  const drivePins = drive?.key === placeKey ? drive.results : [];
+  const overlay: Overlay = {
+    lines,
+    pins: drivePins.map((r) => ({ lat: r.spot.lat, lon: r.spot.lon, label: `${pct(r.odds)} · ${r.spot.km} km ${compass(r.spot.bearing)}` })),
+  };
+  const whatIfOdds = useMemo(() => {
+    if (whatIf == null || !grid || !theta || !selH) return null;
+    const aurora = pTrue(theta, Math.abs(lookup(grid, place.lat, place.lon)[0]), whatIf, selH.mlt, selH.glare);
+    return { aurora, odds: aurora * selH.dark * (selH.clear ?? 1) };
+  }, [whatIf, grid, theta, selH, place]);
+
+  const addToCalendar = () => {
+    const [a, b] = bestWindow(hours.map((h) => h.odds));
+    const ics = buildIcs({
+      start: hours[a].t, end: hours[b].t + 3600_000, now: Date.now(), uid: `${hours[a].t}-${placeKey}@aurora-odds`,
+      title: `Aurora watch, ${place.name.split(",")[0]}: ${pct(bestH.odds)} around ${fmtHour(bestH.t)}`,
+      description: `Aurora Odds forecast made ${new Date(now!.generated).toISOString().slice(0, 16).replace("T", " ")} UTC. Odds change with the solar wind: check again before you go. ${window.location.href}`,
+      url: window.location.href,
+    });
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(new Blob([ics], { type: "text/calendar" }));
+    link.download = "aurora-watch.ics";
+    link.click();
+    URL.revokeObjectURL(link.href);
+  };
   const status = now ? (now as NowPayload & { stale?: boolean }).stale ? "stale" : now.generated - now.lastL1 > 30 * 60_000 ? "lagging" : "live" : null;
 
   return (
@@ -117,9 +165,10 @@ export function Home({ trust, scorePeriod }: { trust: TrustRow[]; scorePeriod: s
         <div className="relative mt-36 h-[420px] sm:absolute sm:inset-0 sm:mt-0 sm:h-auto">
         <Globe
           place={place}
-          ovalCells={now?.ovation?.cells ?? null}
+          ovalCells={sel === 0 ? now?.ovation?.cells ?? null : null}
           red={red}
-          timeMs={now?.generated ?? mountedAt}
+          timeMs={globeT}
+          overlay={overlay}
           onPick={(lat, lon) => setPlace({ name: fmtCoord(lat, lon), lat, lon })}
           label={
             <span className="glass readout absolute left-3 top-[-12px] whitespace-nowrap rounded-[var(--radius-chip)] px-2 py-0.5 text-xs text-you">
@@ -173,6 +222,22 @@ export function Home({ trust, scorePeriod }: { trust: TrustRow[]; scorePeriod: s
                   Aurora in your sky if clear: <span className="readout text-fg">{pct(bestH.aurora)}</span> · clear sky:{" "}
                   <span className="readout text-fg">{bestH.clear == null ? (wxError ? "forecast unavailable" : "loading") : pct(bestH.clear)}</span>
                 </p>
+                <button
+                  type="button"
+                  onClick={addToCalendar}
+                  className="mt-3 flex h-10 w-full items-center justify-center gap-2 rounded-[var(--radius-chip)] border border-edge text-sm text-fg hover:border-fg"
+                >
+                  <CalendarPlus aria-hidden className="size-4 text-you" />
+                  Add the best hours to my calendar
+                </button>
+                {grid && theta && now && (
+                  <div className="mt-2">
+                    <DriveFinder
+                      place={place} grid={grid} theta={theta} issue={now.issue} dists={now.heads.map((h) => h.dist)} here={bestH.odds}
+                      fmtHour={fmtHour} onResults={(r) => setDrive({ key: placeKey, results: r })} onGo={setPlace}
+                    />
+                  </div>
+                )}
                 {bin && pK != null && (
                   <p className="mt-3 border-t border-line pt-3 text-sm text-fg">
                     Kp {kTrust}+ in the next 12 h: <span className="readout text-aurora">{pct(pK)}</span>. When we have said about {pct(bin.pred)}, it happened{" "}
@@ -190,6 +255,11 @@ export function Home({ trust, scorePeriod }: { trust: TrustRow[]; scorePeriod: s
             )}
           </div>
         </div>
+        {hours.length > 0 && (
+          <div className="relative z-10 mx-4 mt-3 sm:absolute sm:bottom-6 sm:right-6 sm:mx-0 sm:mt-0 sm:w-[360px]">
+            <NightControls hours={hours} sel={sel} onSel={setSel} fmtHour={fmtHour} kpLine={kpLine} whatIf={whatIf} onWhatIf={setWhatIf} whatIfOdds={whatIfOdds} />
+          </div>
+        )}
         <p className="absolute bottom-1 right-2 z-10 hidden text-[0.6875rem] text-muted sm:block">
           Earth: NASA Black Marble 2016 and Blue Marble. Oval: NOAA SWPC OVATION. Drag to turn, tap to pick a spot.
         </p>
@@ -217,7 +287,7 @@ export function Home({ trust, scorePeriod }: { trust: TrustRow[]; scorePeriod: s
             Each hour multiplies three chances: that the aurora reaches your part of the sky, that it is dark enough, and that the sky is clear. Times in{" "}
             {wx?.timezone ?? "UTC"}.
           </p>
-          <div className="mt-6">{hours.length ? <HourStrip hours={hours} fmtHour={fmtHour} best={best} /> : <div className="h-56 animate-pulse rounded-[var(--radius-panel)] bg-surface" />}</div>
+          <div className="mt-6">{hours.length ? <HourStrip hours={hours} fmtHour={fmtHour} best={best} sel={sel} onSel={setSel} /> : <div className="h-56 animate-pulse rounded-[var(--radius-panel)] bg-surface" />}</div>
         </section>
 
         <section aria-labelledby="how">
@@ -232,6 +302,14 @@ export function Home({ trust, scorePeriod }: { trust: TrustRow[]; scorePeriod: s
               <div className="h-80 animate-pulse rounded-[var(--radius-panel)] bg-surface" />
             )}
           </div>
+        </section>
+
+        <section aria-labelledby="replay">
+          <h2 id="replay" className="text-2xl font-medium text-fg">Replay a superstorm</h2>
+          <p className="mt-2 max-w-[70ch] text-muted">
+            The two biggest storms in twenty years, hour by hour, with what people actually saw. Our forecasts here come from a model that had never seen 2024.
+          </p>
+          <div className="mt-6">{grid && theta ? <StormReplay grid={grid} theta={theta} red={red} /> : <div className="h-[520px] animate-pulse rounded-[var(--radius-panel)] bg-surface" />}</div>
         </section>
 
         <section aria-labelledby="trust" className="grid gap-6 border-t border-line pt-10 lg:grid-cols-[1fr_1fr]">

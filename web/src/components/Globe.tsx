@@ -49,17 +49,27 @@ void main() {
 }`;
 
 export type Place = { name: string; lat: number; lon: number };
+/** Drawn over the globe in screen space: lines (lat/lon polylines), report dots, and extra pins. */
+export type Overlay = {
+  lines?: { pts: [number, number][]; kind: "ours" | "noaa" }[];
+  dots?: { lat: number; lon: number; seen: boolean }[];
+  pins?: { lat: number; lon: number; label: string }[];
+};
 type Props = {
-  place: Place;
+  place: Place | null;
+  centre?: { lat: number; lon: number };
   ovalCells: number[] | null;
   red: boolean;
-  onPick: (lat: number, lon: number) => void;
-  label: React.ReactNode;
+  onPick?: (lat: number, lon: number) => void;
+  label?: React.ReactNode;
   timeMs: number;
+  overlay?: Overlay;
+  ariaLabel?: string;
 };
 
 const RAD = Math.PI / 180;
-const viewCentre = (p: Place) => ({ lat: p.lat >= 0 ? (p.lat + 72) / 2 : (p.lat - 72) / 2, lon: p.lon });
+const viewCentre = (p: Place | null, c?: { lat: number; lon: number }) =>
+  c ?? (p ? { lat: p.lat >= 0 ? (p.lat + 72) / 2 : (p.lat - 72) / 2, lon: p.lon } : { lat: 60, lon: 0 });
 
 function basis(lat: number, lon: number) {
   const f = lat * RAD, l = lon * RAD;
@@ -72,12 +82,13 @@ function basis(lat: number, lon: number) {
 const vec = (lat: number, lon: number) => [Math.cos(lat * RAD) * Math.cos(lon * RAD), Math.cos(lat * RAD) * Math.sin(lon * RAD), Math.sin(lat * RAD)];
 const dot = (a: number[], b: number[]) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 
-export function Globe({ place, ovalCells, red, onPick, label, timeMs }: Props) {
+export function Globe({ place, centre, ovalCells, red, onPick, label, timeMs, overlay, ariaLabel }: Props) {
   const wrap = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const gl = useRef<{ ctx: WebGLRenderingContext; prog: WebGLProgram; tex: WebGLTexture[]; ready: number } | null>(null);
-  const view = useRef(viewCentre(place));
-  const [pin, setPin] = useState<{ x: number; y: number; visible: boolean } | null>(null);
+  const view = useRef(viewCentre(place, centre));
+  // the current projection, so the overlay can be drawn in screen space
+  const [proj, setProj] = useState<{ b: ReturnType<typeof basis>; R: number; W: number; H: number } | null>(null);
   const [failed, setFailed] = useState(false);
   const draw = useRef<() => void>(() => {});
 
@@ -178,11 +189,7 @@ export function Globe({ place, ovalCells, red, onPick, label, timeMs }: Props) {
     ctx.clearColor(0, 0, 0, 0);
     ctx.clear(ctx.COLOR_BUFFER_BIT);
     ctx.drawArrays(ctx.TRIANGLE_STRIP, 0, 4);
-    // pin position in CSS pixels
-    const P = vec(props.current.place.lat, props.current.place.lon);
-    const x = dot(P, b.E), y = dot(P, b.N), z = dot(P, b.C);
-    const R = (Hh / 2) * scale;
-    setPin({ x: W / 2 + x * R, y: Hh / 2 - y * R, visible: z > 0.05 });
+    setProj({ b, R: (Hh / 2) * scale, W, H: Hh });
   };
   // hand the latest props and draw function to the long-lived effects below (they run after this one)
   useLayoutEffect(() => {
@@ -191,8 +198,9 @@ export function Globe({ place, ovalCells, red, onPick, label, timeMs }: Props) {
   });
 
   // turn to a new place
+  const cLat = centre?.lat, cLon = centre?.lon;
   useEffect(() => {
-    const target = viewCentre(place);
+    const target = viewCentre(place, cLat == null || cLon == null ? undefined : { lat: cLat, lon: cLon });
     const from = { ...view.current };
     const dLon = ((target.lon - from.lon + 540) % 360) - 180;
     const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -208,7 +216,7 @@ export function Globe({ place, ovalCells, red, onPick, label, timeMs }: Props) {
     };
     raf = requestAnimationFrame(step);
     return () => cancelAnimationFrame(raf);
-  }, [place]);
+  }, [place, cLat, cLon]);
 
   useEffect(() => { draw.current(); }, [red, timeMs]);
   useEffect(() => {
@@ -236,7 +244,7 @@ export function Globe({ place, ovalCells, red, onPick, label, timeMs }: Props) {
   const onUp = (e: React.PointerEvent) => {
     const d = drag.current;
     drag.current = null;
-    if (!d || d.moved) return;
+    if (!d || d.moved || !onPick) return;
     const w = wrap.current!, rect = w.getBoundingClientRect();
     const scale = Math.min(1, (Math.min(w.clientWidth, w.clientHeight) / w.clientHeight) * 0.92);
     const R = (w.clientHeight / 2) * scale;
@@ -248,20 +256,60 @@ export function Globe({ place, ovalCells, red, onPick, label, timeMs }: Props) {
     onPick(Math.asin(P[2]) / RAD, Math.atan2(P[1], P[0]) / RAD);
   };
 
+  // screen position of a lat/lon, or null when it is on the far side
+  const at = (lat: number, lon: number) => {
+    if (!proj) return null;
+    const P = vec(lat, lon);
+    if (!(dot(P, proj.b.C) >= 0.02)) return null; // also false for NaN, which marks a gap in a line
+    return [proj.W / 2 + dot(P, proj.b.E) * proj.R, proj.H / 2 - dot(P, proj.b.N) * proj.R] as const;
+  };
+  const path = (pts: [number, number][]) => {
+    let d = "", pen = false;
+    for (const [la, lo] of pts) {
+      const q = at(la, lo);
+      if (!q) { pen = false; continue; }
+      d += `${pen ? "L" : "M"}${q[0].toFixed(1)},${q[1].toFixed(1)}`;
+      pen = true;
+    }
+    return d;
+  };
+  const pinAt = place ? at(place.lat, place.lon) : null;
+
   return (
     <div ref={wrap} className="absolute inset-0 touch-none select-none">
       <canvas
         ref={canvas}
         className="absolute inset-0 h-full w-full cursor-grab active:cursor-grabbing"
         role="img"
-        aria-label={`Night-side Earth with the live auroral oval; ${place.name} is marked`}
+        aria-label={ariaLabel ?? `Night-side Earth with the live auroral oval${place ? `; ${place.name} is marked` : ""}`}
         onPointerDown={onDown}
         onPointerMove={onMove}
         onPointerUp={onUp}
       />
       {failed && <p className="absolute inset-x-4 top-1/2 text-center text-muted">This browser cannot draw the globe (WebGL is off). The odds below still work.</p>}
-      {pin?.visible && (
-        <div className="pointer-events-none absolute" style={{ left: pin.x, top: pin.y }}>
+      {proj && overlay && (
+        <svg className="pointer-events-none absolute inset-0 h-full w-full" aria-hidden>
+          {overlay.lines?.map((l, i) => (
+            <path key={i} d={path(l.pts)} fill="none" strokeWidth={l.kind === "ours" ? 2 : 1.5}
+              stroke={l.kind === "ours" ? "var(--color-aurora)" : "var(--color-you)"} strokeDasharray={l.kind === "noaa" ? "6 4" : undefined} />
+          ))}
+          {overlay.dots?.map((d, i) => {
+            const q = at(d.lat, d.lon);
+            return q && <circle key={i} cx={q[0]} cy={q[1]} r={d.seen ? 2.6 : 2} fill={d.seen ? "var(--color-aurora)" : "var(--color-cloud)"} fillOpacity={d.seen ? 0.9 : 0.7} />;
+          })}
+        </svg>
+      )}
+      {overlay?.pins?.map((p) => {
+        const q = at(p.lat, p.lon);
+        return q && (
+          <div key={p.label} className="pointer-events-none absolute" style={{ left: q[0], top: q[1] }}>
+            <span className="absolute -left-[6px] -top-[6px] block size-3 rotate-45 border-2 border-aurora bg-bg" />
+            <span className="glass readout absolute left-3 top-[-12px] whitespace-nowrap rounded-[var(--radius-chip)] px-2 py-0.5 text-xs text-aurora">{p.label}</span>
+          </div>
+        );
+      })}
+      {pinAt && (
+        <div className="pointer-events-none absolute" style={{ left: pinAt[0], top: pinAt[1] }}>
           <span className="absolute -left-[7px] -top-[7px] block size-[14px] rounded-full border-2 border-you bg-bg" />
           <span className="absolute -left-[3px] -top-[3px] block size-[6px] rounded-full bg-you" />
           {label}
