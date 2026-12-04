@@ -1,7 +1,75 @@
 {
- "updated": "2026-12-03T14:29:16.236890+00:00",
- "logged": 1,
- "scored": 0,
- "summary": [],
- "recent": []
+ "updated": "2026-12-04T11:06:29.082474+00:00",
+ "logged": 2,
+ "scored": 1,
+ "summary": [
+  {
+   "k": 3,
+   "n": 1,
+   "events": 0,
+   "model": 0.0211091841,
+   "noaa": 1.0,
+   "persistence": 0.0
+  },
+  {
+   "k": 4,
+   "n": 1,
+   "events": 0,
+   "model": 0.0004351396,
+   "noaa": 1.0,
+   "persistence": 0.0
+  },
+  {
+   "k": 5,
+   "n": 1,
+   "events": 0,
+   "model": 7.507599999999999e-06,
+   "noaa": 1.0,
+   "persistence": 0.0
+  },
+  {
+   "k": 6,
+   "n": 1,
+   "events": 0,
+   "model": 1.2960000000000002e-07,
+   "noaa": 0.0,
+   "persistence": 0.0
+  },
+  {
+   "k": 7,
+   "n": 1,
+   "events": 0,
+   "model": 2.5e-09,
+   "noaa": 0.0,
+   "persistence": 0.0
+  },
+  {
+   "k": 8,
+   "n": 1,
+   "events": 0,
+   "model": 1.0000000000000002e-10,
+   "noaa": 0.0,
+   "persistence": 0.0
+  }
+ ],
+ "recent": [
+  {
+   "issue": "2026-12-03T15:00:00+00:00",
+   "k": 3,
+   "p_model": 0.14529,
+   "noaa_kp": 4.67,
+   "kp_now": 2.0,
+   "kp_max": 2.0,
+   "hit": false
+  },
+  {
+   "issue": "2026-12-03T15:00:00+00:00",
+   "k": 5,
+   "p_model": 0.00274,
+   "noaa_kp": 4.67,
+   "kp_now": 2.0,
+   "kp_max": 2.0,
+   "hit": false
+  }
+ ]
 }
