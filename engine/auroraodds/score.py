@@ -1,4 +1,4 @@
-"""Live scoring, run every three hours by .github/workflows/live.yml.
+"""Live scoring, run every hour by .github/workflows/live.yml (forecasts are kept once per issue hour).
 
   log    forecast now from live L1 data, next to NOAA's live Kp forecast and persistence -> live/forecasts.jsonl
   score  once a window has closed and GFZ has published its Kp, score every logged forecast -> live/scores.json

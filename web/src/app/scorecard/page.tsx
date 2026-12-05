@@ -132,7 +132,7 @@ export default function ScorecardPage() {
       <section className="mt-14" aria-labelledby="live">
         <h2 id="live" className="text-xl font-medium text-fg">Live, every night since launch</h2>
         <p className="mt-2 max-w-[70ch] text-sm text-muted">
-          Every three hours a scheduled job logs the forecast and NOAA&apos;s, then scores them once GFZ publishes the Kp. The log is public in the repository.
+          Every hour a scheduled job logs the forecast and NOAA&apos;s, then scores them once GFZ publishes the Kp. The log is public in the repository.
         </p>
         <LiveLog />
       </section>

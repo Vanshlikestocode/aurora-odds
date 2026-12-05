@@ -72,7 +72,7 @@ observers actually saw it, which is the gap the visibility model closes.
 | `visibility.py` | AACGM magnetic coordinates; a visibility boundary moving with Kp, magnetic local time and moonlight, fitted to citizen reports with a report-noise term |
 | `backtest.py` | The scorecard |
 | `replay.py` | The 2024 storm replays: our forecast an hour ahead, NOAA's, measured Kp, and the reports, per hour |
-| `live.py`, `score.py` | Live L1 data -> the same features; the 3-hourly live log and its scoring (`.github/workflows/live.yml`) |
+| `live.py`, `score.py` | Live L1 data -> the same features; the hourly live log and its scoring (`.github/workflows/live.yml`) |
 
 `web/` (Next.js 16, Tailwind 4, ECharts, anime.js): `src/lib/{live,model,blend,odds,astro,geomag}.ts` port the
 engine; `parity.test.ts` checks every feature, distribution and almanac number against Python on a frozen live

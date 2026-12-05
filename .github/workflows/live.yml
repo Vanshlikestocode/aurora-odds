@@ -1,8 +1,8 @@
 name: live-scoring
-# Every three hours: log the live forecast, then score every logged forecast whose window has closed.
+# Every hour (GitHub delays or drops some scheduled runs, so more often than the 3-hour Kp blocks): log the live forecast, then score every logged forecast whose window has closed.
 on:
   schedule:
-    - cron: "23 */3 * * *"
+    - cron: "23 * * * *"
   workflow_dispatch:
 permissions:
   contents: write
