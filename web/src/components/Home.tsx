@@ -199,6 +199,9 @@ export function Home({ trust, scorePeriod }: { trust: TrustRow[]; scorePeriod: s
               <Link href="/scorecard" className="glass flex h-9 items-center rounded-[var(--radius-chip)] px-3 text-sm text-fg hover:border-edge">
                 Scorecard
               </Link>
+              <Link href="/operators" className="glass flex h-9 items-center rounded-[var(--radius-chip)] px-3 text-sm text-fg hover:border-edge">
+                For tour operators
+              </Link>
             </div>
           </div>
         </header>

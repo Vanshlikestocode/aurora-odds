@@ -179,6 +179,29 @@ def main() -> None:
         step("scorecard: tables, calibration tabs, storms, sightings, live log; no overflow", t)
 
         t = time.time()
+        page.goto(a.web + "/operators", wait_until="load")
+        expect(page.get_by_role("heading", name=re.compile("Tell your guests"))).to_be_visible()
+        page.get_by_role("button", name="Rovaniemi").click()
+        frame = page.frame_locator("iframe[title^='Widget preview']")
+        expect(frame.get_by_text(re.compile(r"Aurora tonight · Rovaniemi"))).to_be_visible(timeout=30_000)
+        expect(frame.get_by_text(re.compile(r"^(Go|Maybe|No-go|Too light)$"))).to_be_visible()
+        expect(page.get_by_text(re.compile(r"This sky needs Kp \d or more"))).to_be_visible(timeout=30_000)
+        embed = page.locator("code").first.inner_text()
+        assert embed.startswith("<iframe src=") and "/widget?lat=66.500" in embed, embed
+        expect(page.get_by_text("$49")).to_be_visible()
+        go = page.request.get(a.web + "/api/go?lat=66.5&lon=25.73&name=Rovaniemi")
+        assert go.ok and go.json()["verdict"] in ("go", "maybe", "no", "light") and go.headers["access-control-allow-origin"] == "*"
+        feed = page.request.get(a.web + "/feed?lat=66.5&lon=25.73&name=Rovaniemi&min=35")
+        assert feed.ok and feed.headers["content-type"].startswith("application/rss+xml") and "<channel>" in feed.text()
+        assert page.request.get(a.web + "/api/go?lat=999&lon=0").status == 400
+        for w, h in ((1440, 900), (375, 812)):
+            page.set_viewport_size({"width": w, "height": h})
+            page.wait_for_timeout(400)
+            no_overflow(page, w)
+        page.set_viewport_size({"width": 1440, "height": 900})
+        step("operators: widget preview, track record, embed code, JSON, RSS, pricing; no overflow", t)
+
+        t = time.time()
         r = page.request.get(a.web + "/og?lat=64.84&lon=-147.72&name=Fairbanks")
         assert r.ok and r.headers["content-type"] == "image/png" and len(r.body()) > 10_000, (r.status, r.headers)
         html = page.request.get(a.web + "/?lat=64.84&lon=-147.72&name=Fairbanks").text()

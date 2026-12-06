@@ -64,3 +64,14 @@ assert.ok(Math.abs(bins[0].obs - 0.5) < 1e-12 && Math.abs(bins[0].pred - 0.065) 
 assert.ok(Math.abs((brier([rep(0.2, false), rep(0.9, true)]) ?? 0) - (0.04 + 0.01) / 2) < 1e-12);
 assert.equal(brier([]), null);
 console.log("sightings ok");
+
+// go/no-go
+import { verdict } from "./verdict.ts";
+import type { HourOdds } from "./odds.ts";
+const hr = (odds: number, dark: number): HourOdds => ({ t: 0, aurora: odds, dark, clear: 1, glare: 0, mlt: 0, odds, kpNeeded: 3 });
+assert.equal(verdict([hr(0, 0), hr(0, 0.2)]).verdict, "light");
+assert.equal(verdict([hr(0.5, 1), hr(0.1, 1)]).verdict, "go");
+assert.equal(verdict([hr(0.2, 1)]).verdict, "maybe");
+assert.equal(verdict([hr(0.05, 1)]).verdict, "no");
+assert.equal(verdict([hr(0.35, 1)]).best?.odds, 0.35);
+console.log("verdict ok");
