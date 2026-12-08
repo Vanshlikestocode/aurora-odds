@@ -1,5 +1,9 @@
 # Aurora Odds
 
+**[Try it live](https://aurora-odds.vercel.app)**: no sign-up needed.
+
+[![Aurora Odds home page](docs/images/home.jpg)](https://aurora-odds.vercel.app)
+
 **Will you see the aurora from here tonight? Hour-by-hour odds that are real probabilities, scored in public.**
 
 Type a town (or share your location) and get, for each of the next 12 hours, the chance of seeing the aurora:
