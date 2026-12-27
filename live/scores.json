@@ -1,6 +1,6 @@
 {
- "updated": "2026-12-27T18:57:30.826624+00:00",
- "logged": 64,
+ "updated": "2026-12-27T22:58:24.244885+00:00",
+ "logged": 65,
  "scored": 63,
  "summary": [
   {
@@ -59,7 +59,7 @@
    "p_model": 0.00051,
    "noaa_kp": 1.67,
    "kp_now": 0.667,
-   "kp_max": 1.333,
+   "kp_max": 1.0,
    "hit": false
   },
   {
@@ -68,7 +68,7 @@
    "p_model": 0.09471,
    "noaa_kp": 1.67,
    "kp_now": 0.667,
-   "kp_max": 1.333,
+   "kp_max": 1.0,
    "hit": false
   },
   {
